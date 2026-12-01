@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>驾校约车 · 节点转发规则生成模拟器</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c2230; --border:#2d333b;
+  --txt:#e6edf3; --dim:#8b949e; --accent:#58a6ff; --green:#3fb950;
+  --red:#f85149; --amber:#d29922; --purple:#bc8cff; --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+header{padding:14px 22px;background:linear-gradient(90deg,#11161d,#161b22);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:600}
+.badge{background:var(--panel2);border:1px solid var(--border);border-radius:20px;padding:3px 12px;font-size:12px;color:var(--dim)}
+.badge b{color:var(--accent)}
+.controls{margin-left:auto;display:flex;gap:8px;align-items:center}
+button{background:var(--panel2);color:var(--txt);border:1px solid var(--border);border-radius:7px;padding:6px 14px;cursor:pointer;font-size:13px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.wrap{padding:18px 22px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;max-height:78vh}
+.card.full{grid-column:1/-1}
+.card h2{margin:0;padding:11px 16px;font-size:13px;font-weight:600;border-bottom:1px solid var(--border);background:var(--panel2);display:flex;align-items:center;gap:10px}
+.card h2 .cnt{color:var(--dim);font-weight:400;font-size:12px}
+.card .body{overflow:auto;padding:0}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:7px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel2);color:var(--dim);font-weight:600;z-index:1}
+td.mono,th.mono{font-family:var(--mono);font-size:12px}
+tr:hover td{background:#1a2030}
+.pill{display:inline-block;padding:1px 8px;border-radius:11px;font-size:11px;font-weight:600}
+.pill.fwd{background:rgba(63,185,80,.15);color:var(--green)}
+.pill.rej{background:rgba(248,81,73,.15);color:var(--red)}
+.pill.v4{background:rgba(88,166,255,.15);color:var(--accent)}
+.pill.v6{background:rgba(188,140,255,.15);color:var(--purple)}
+.pill.tcp{background:rgba(210,153,34,.15);color:var(--amber)}
+.pill.udp{background:rgba(139,148,158,.2);color:var(--dim)}
+.pill.local{background:rgba(248,81,73,.12);color:var(--red)}
+.eps{font-family:var(--mono);font-size:11px;color:var(--dim);max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.reason{color:var(--red);font-size:11.5px}
+.tabs{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tab{padding:5px 13px;border-radius:6px;cursor:pointer;font-size:12.5px;color:var(--dim);border:1px solid transparent}
+.tab.active{background:var(--panel2);color:var(--txt);border-color:var(--border)}
+.svc-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.vip{font-family:var(--mono);font-size:12px;color:var(--accent)}
+.epgrid{display:flex;flex-wrap:wrap;gap:5px;padding:8px 16px}
+.epchip{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:3px 8px}
+.epchip.dead{opacity:.4;text-decoration:line-through}
+.section-label{color:var(--dim);font-size:11px;padding:8px 16px 2px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px 16px}
+.stat{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:11px}
+.stat .k{color:var(--dim);font-size:11px}
+.stat .v{font-size:20px;font-weight:700;font-family:var(--mono);margin-top:3px}
+.stat .v.good{color:var(--green)} .stat .v.warn{color:var(--amber)} .stat .v.blue{color:var(--accent)}
+.bar{height:4px;background:var(--panel2);border-radius:2px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#1f6feb,#58a6ff)}
+.selftest{padding:16px}
+.selftest .ok{color:var(--green);font-weight:600}
+.selftest .fail{color:var(--red);font-weight:600}
+.checkrow{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12.5px}
+.checkrow .p{font-family:var(--mono);color:var(--dim)}
+.muted{color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.dot.run{background:var(--green);box-shadow:0 0 6px var(--green)}
+.dot.pause{background:var(--amber)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#30363d;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>驾校约车 · 节点转发规则生成模拟器</h1>
+  <span class="badge">服务 <b id="svcCount">-</b></span>
+  <span class="badge">规则总数 <b id="ruleCount">-</b></span>
+  <span class="badge">连接跟踪 <b id="ctCount">-</b></span>
+  <span class="badge">更新次数 <b id="updCount">-</b></span>
+  <div class="controls">
+    <span class="badge"><span id="runDot" class="dot run"></span><span id="runState">运行中</span></span>
+    <button id="pauseBtn">暂停</button>
+    <button id="stepBtn">单步</button>
+    <button id="testBtn" class="primary">运行固定种子自测</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <h2>服务与后端实例 <span class="cnt" id="svcHint"></span></h2>
+    <div class="body" id="svcList"></div>
+  </div>
+
+  <div class="card">
+    <h2>规则更新耗时与改动统计 <span class="cnt">每次实例/外部地址/节点范围变化</span></h2>
+    <div class="body">
+      <div class="stat-grid">
+        <div class="stat"><div class="k">最近一次耗时</div><div class="v blue" id="lastMs">-</div></div>
+        <div class="stat"><div class="k">最大单次耗时</div><div class="v warn" id="maxMs">-</div></div>
+        <div class="stat"><div class="k">最近改动条目</div><div class="v" id="lastChg">-</div></div>
+        <div class="stat"><div class="k">累计改动条目</div><div class="v good" id="sumChg">-</div></div>
+      </div>
+      <div style="padding:0 16px 12px">
+        <table id="statTable"><thead><tr>
+          <th>#</th><th>触发原因</th><th>增</th><th>删</th><th>改</th><th>UDP清理</th><th>耗时(ms)</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card full">
+    <h2>节点规则表 / 连接跟踪表 <span class="cnt" id="nodeHint"></span></h2>
+    <div class="tabs" id="nodeTabs"></div>
+    <div class="body">
+      <div style="padding:10px 16px"><b class="muted" style="font-size:12px">转发规则</b></div>
+      <table id="ruleTable"><thead><tr>
+        <th>监听地址</th><th>端口</th><th>协议</th><th>入口</th><th>族</th><th>动作</th><th>服务</th><th>后端实例 / 拒绝原因</th>
+      </tr></thead><tbody></tbody></table>
+      <div style="padding:10px 16px"><b class="muted" style="font-size:12px">连接跟踪(最多展示 200 条,总数见上)</b></div>
+      <table id="ctTable"><thead><tr>
+        <th>源地址:端口</th><th>目的地址:端口</th><th>协议</th><th>服务</th><th>后端实例</th><th>后端地址</th><th>状态</th><th>范围</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <div class="card full" id="testCard" style="display:none">
+    <h2>固定种子自测结果 <span class="cnt">七项需求 + 不改道 + 零僵尸报文 + 增量基准</span></h2>
+    <div class="body selftest" id="testBody"></div>
+  </div>
+</div>
+
+<script>
+const REASON = {}; // 由快照 reasonText 填充
+let currentNode = null;
+let paused = false;
+
+function el(tag, cls, txt){const e=document.createElement(tag); if(cls)e.className=cls; if(txt!==undefined)e.textContent=txt; return e;}
+function pill(cls,txt){const e=el('span','pill '+cls,txt);return e;}
+
+async function getJSON(u){const r=await fetch(u);return r.json();}
+
+function renderServices(snap){
+  const box=document.getElementById('svcList');
+  box.innerHTML='';
+  document.getElementById('svcHint').textContent=snap.services.length+' 个服务';
+  Object.assign(REASON, snap.reasonText||{});
+  snap.services.forEach(svc=>{
+    const block=el('div','');
+    block.style.borderBottom='1px solid var(--border)';
+    block.style.padding='10px 0';
+    const head=el('div','svc-head');
+    head.appendChild(el('b','',svc.name));
+    head.appendChild(el('span','muted',svc.id));
+    head.appendChild(pill(svc.proto==='TCP'?'tcp':'udp',svc.proto));
+    if(svc.vip4)head.appendChild(el('span','vip','VIP4 '+svc.vip4+':'+svc.port));
+    if(svc.vip6)head.appendChild(el('span','vip','VIP6 '+svc.vip6+':'+svc.port));
+    if(svc.localOnly)head.appendChild(pill('local','节点端口仅本节点'));
+    if(!svc.allNodes)head.appendChild(pill('rej','仅 '+svc.enabledNodes.join(',')));
+    block.appendChild(head);
+    if(svc.external.length){
+      const ex=el('div','section-label');ex.textContent='外部地址(与 VIP 等价): '+svc.external.join(', ');block.appendChild(ex);
+    }
+    const grid=el('div','epgrid');
+    if(svc.endpoints.length===0){
+      grid.appendChild(el('span','reason','⚠ 当前无存活实例,访问将立即拒绝('+(REASON['NO_ENDPOINT']||'')+')'));
+    }
+    svc.endpoints.forEach(ep=>{
+      const c=el('span','epchip');
+      const fam=ep.families.map(f=>f==='v4'?'4':'6').join('/');
+      c.textContent=`${ep.id} [${fam}] @${ep.nodeId}`;
+      grid.appendChild(c);
+    });
+    block.appendChild(grid);
+    box.appendChild(block);
+  });
+}
+
+function renderStats(snap){
+  const st=snap.stats;
+  document.getElementById('updCount').textContent=st.length;
+  let sumChg=0,maxMs=0;
+  st.forEach(x=>{sumChg+=x.added+x.removed+x.updated; if(x.millis>maxMs)maxMs=x.millis;});
+  const last=st[st.length-1];
+  document.getElementById('lastMs').textContent=last?last.millis.toFixed(4)+' ms':'-';
+  document.getElementById('maxMs').textContent=maxMs.toFixed(4)+' ms';
+  document.getElementById('lastChg').textContent=last?(last.added+last.removed+last.updated):'-';
+  document.getElementById('sumChg').textContent=sumChg;
+  const tb=document.querySelector('#statTable tbody');
+  tb.innerHTML='';
+  st.slice(-12).reverse().forEach(x=>{
+    const tr=el('tr');
+    [x.seq,x.reason,x.added,x.removed,x.updated,x.udpFlushed,x.millis.toFixed(4)].forEach(v=>{tr.appendChild(el('td','',v));});
+    tb.appendChild(tr);
+  });
+}
+
+function renderNodes(snap){
+  const tabs=document.getElementById('nodeTabs');
+  if(!currentNode && snap.nodes.length)currentNode=snap.nodes[0].id;
+  tabs.innerHTML='';
+  let ruleTotal=0,ctTotal=0;
+  snap.nodes.forEach(n=>{
+    ruleTotal+=n.rules.length;ctTotal+=n.ctTotal;
+    const t=el('div','tab'+(n.id===currentNode?' active':''));
+    t.textContent=`${n.name} · 规则${n.rules.length} · 连接${n.ctTotal}`;
+    t.onclick=()=>{currentNode=n.id;renderNodes(snap);};
+    tabs.appendChild(t);
+  });
+  document.getElementById('ruleCount').textContent=ruleTotal;
+  document.getElementById('ctCount').textContent=ctTotal;
+  document.getElementById('svcCount').textContent=snap.services.length;
+  const node=snap.nodes.find(n=>n.id===currentNode);
+  if(!node)return;
+  document.getElementById('nodeHint').textContent=node.name+' ('+node.id+')';
+
+  const rtb=document.querySelector('#ruleTable tbody');rtb.innerHTML='';
+  node.rules.forEach(r=>{
+    const tr=el('tr');
+    tr.appendChild(el('td','mono',r.listenIp));
+    tr.appendChild(el('td','mono',r.port));
+    tr.appendChild(el('td','',r.proto));
+    tr.appendChild(el('td','',r.ingress));
+    tr.appendChild(pill(r.family==='v4'?'v4':'v6',r.family));
+    tr.appendChild(pill(r.action==='FORWARD'?'fwd':'rej',r.action));
+    tr.appendChild(el('td','mono',r.serviceId));
+    const last=el('td');
+    if(r.action==='FORWARD'){
+      last.className='eps';
+      last.textContent=r.endpoints.join(', ')+(r.scopeAll?'':'  (仅本节点)');
+    }else{
+      last.className='reason';
+      last.textContent=(r.reasonText||REASON[r.reason]||r.reason);
+    }
+    tr.appendChild(last);
+    rtb.appendChild(tr);
+  });
+
+  const ctb=document.querySelector('#ctTable tbody');ctb.innerHTML='';
+  node.conntrack.forEach(c=>{
+    const tr=el('tr');
+    tr.appendChild(el('td','mono',`${c.srcIp}:${c.srcPort}`));
+    tr.appendChild(el('td','mono',`${c.dstIp}:${c.dstPort}`));
+    tr.appendChild(pill(c.proto==='TCP'?'tcp':'udp',c.proto));
+    tr.appendChild(el('td','mono',c.serviceId));
+    tr.appendChild(el('td','mono',c.backendId));
+    tr.appendChild(el('td','mono',c.backendIp));
+    tr.appendChild(el('td','',c.state));
+    tr.appendChild(el('td','',c.localOnly?'本节点':'集群'));
+    ctb.appendChild(tr);
+  });
+}
+
+async function refresh(){
+  try{
+    const snap=await getJSON('/api/snapshot');
+    renderServices(snap);
+    renderStats(snap);
+    renderNodes(snap);
+  }catch(e){console.error(e);}
+}
+
+document.getElementById('pauseBtn').onclick=async()=>{
+  paused=!paused;
+  await post('/api/'+(paused?'pause':'resume'));
+  document.getElementById('pauseBtn').textContent=paused?'继续':'暂停';
+  document.getElementById('runState').textContent=paused?'已暂停':'运行中';
+  document.getElementById('runDot').className='dot '+(paused?'pause':'run');
+};
+document.getElementById('stepBtn').onclick=()=>post('/api/step').then(refresh);
+document.getElementById('testBtn').onclick=async()=>{
+  const btn=document.getElementById('testBtn');
+  btn.textContent='自测运行中…';btn.disabled=true;
+  const rep=await getJSON('/api/selftest');
+  btn.textContent='运行固定种子自测';btn.disabled=false;
+  renderSelfTest(rep);
+};
+async function post(u){await fetch(u,{method:'POST'});}
+
+function renderSelfTest(rep){
+  const card=document.getElementById('testCard');card.style.display='';
+  const body=document.getElementById('testBody');body.innerHTML='';
+  const head=el('div','', '');
+  head.innerHTML=`种子 <b>${rep.seed}</b> · 压力步数 ${rep.steps} · 规则更新 ${rep.updates} 次 · 累计改动 ${rep.totalChangeStrips} 条 · 最大单次更新 ${rep.maxUpdateMillis.toFixed(4)} ms`;
+  body.appendChild(head);
+  const verdict=el('div', rep.passed?'ok':'fail', rep.passed?'✓ 全部不变量校验通过':'✗ 存在失败项 '+rep.failures.length);
+  verdict.style.fontSize='15px';verdict.style.margin='10px 0';
+  body.appendChild(verdict);
+  if(rep.benchmark){
+    const b=rep.benchmark;
+    const be=el('div','muted','');
+    be.style.marginBottom='10px';
+    be.textContent=`增量基准:单节点 ${b.rulesPerNode} 条规则仅改 ${b.changedStrips} 条 → 增量 ${b.incrementalMicros.toFixed(1)}μs,全量重建 ${b.fullRebuildMicros.toFixed(1)}μs(约 ${b.speedup.toFixed(1)}x),只触碰变化条目=${b.incrementalOnly}`;
+    body.appendChild(be);
+  }
+  rep.checks.forEach(c=>{
+    const row=el('div','checkrow');
+    const ok=c.pass===c.probes;
+    row.appendChild(el('span', ok?'ok':'fail', (ok?'✓ ':'✗ ')+c.name));
+    row.appendChild(el('span','p',`${c.pass}/${c.probes}`));
+    body.appendChild(row);
+  });
+  if(rep.failures.length){
+    const fl=el('div','reason','');fl.style.marginTop='10px';
+    fl.textContent='失败详情: '+rep.failures.slice(0,10).join(' | ');
+    body.appendChild(fl);
+  }
+  card.scrollIntoView({behavior:'smooth'});
+}
+
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
